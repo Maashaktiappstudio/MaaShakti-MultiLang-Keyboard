@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">MaaShakti Keyboard</string>
+    <string name="ime_name">MaaShakti MultiLang Keyboard</string>
+    <string name="subtype_en">English</string>
+    <string name="subtype_gu">ગુજરાતી</string>
+    <string name="subtype_hi">हिन्दी</string>
+</resources>
