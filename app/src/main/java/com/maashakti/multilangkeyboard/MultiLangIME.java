@@ -1,20 +1,48 @@
 package com.maashakti.multilangkeyboard;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Vibrator;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.InputConnection;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.List;
 
 public class MultiLangIME extends InputMethodService {
 
     private LinearLayout keysContainer;
+    private LinearLayout gridMenu;
+    private HorizontalScrollView fontBar;
+    private LinearLayout fontChipsContainer;
+    private LinearLayout stickerPanel;
+    private EditText etStickerText;
+    private LinearLayout clipboardPanel;
+    private LinearLayout clipChipsContainer;
+    private TextView btnLangCycle;
+
     private String currentMode = "EN";
+    private String currentFontStyle = "DEFAULT";
     private boolean isShiftOn = false;
+
+    private static final String[] EN_NUMS = {"1","2","3","4","5","6","7","8","9","0"};
+    private static final String[] GU_SUBS = {"૧","૨","૩","૪","૫","૬","૭","૮","૯","૦"};
 
     private static final String[][] EN_ROWS = {
         {"1","2","3","4","5","6","7","8","9","0"},
@@ -48,22 +76,53 @@ public class MultiLangIME extends InputMethodService {
         {"ABC","[","]","{","}","<",">","^","BACK"}
     };
 
-    private static final String[][] EMOJI_ROWS = {
-        {"😀","😁","😂","🤣","😊","😍","🙏","👍","👌","❤️"},
-        {"🔥","✨","🎉","💯","😎","🤝","🙌","👏","🌹","🇮🇳"},
-        {"🤩","🥰","😇","🤔","😮","😢","😡","💪","⭐","✅"},
-        {"ABC","☀","🌙","⚡","🏠","📞","📩","📍","BACK"}
-    };
+    private int dpToPx(int dp) {
+        return Math.round(TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics()
+        ));
+    }
+
+    @Override
+    public void onWindowShown() {
+        super.onWindowShown();
+        syncSystemClipboardToStore();
+
+        String voiceText = PrefsHelper.getLastVoiceText(this);
+        if (voiceText != null && !voiceText.isEmpty()) {
+            commitRawText(voiceText + " ");
+            PrefsHelper.setLastVoiceText(this, "");
+        }
+        View root = getInputView();
+        if (root != null) {
+            applyTheme(root);
+            renderKeys();
+        }
+    }
 
     @Override
     public View onCreateInputView() {
         View view = getLayoutInflater().inflate(R.layout.keyboard_view, null);
-        keysContainer = view.findViewById(R.id.keys_container);
+        currentMode = PrefsHelper.getDefaultLang(this);
+        isShiftOn = PrefsHelper.isAutoShiftEnabled(this);
 
-        TextView btnEn = view.findViewById(R.id.btn_lang_cycle);
-        TextView btnGu = view.findViewById(R.id.btn_gu_quick);
-        TextView btnHi = view.findViewById(R.id.btn_hi_quick);
+        applyTheme(view);
+
+        keysContainer = view.findViewById(R.id.keys_container);
+        gridMenu = view.findViewById(R.id.grid_menu);
+        fontBar = view.findViewById(R.id.font_bar);
+        fontChipsContainer = view.findViewById(R.id.font_chips_container);
+        stickerPanel = view.findViewById(R.id.sticker_panel);
+        etStickerText = view.findViewById(R.id.et_sticker_text);
+        clipboardPanel = view.findViewById(R.id.clipboard_panel);
+        clipChipsContainer = view.findViewById(R.id.clip_chips_container);
+        btnLangCycle = view.findViewById(R.id.btn_lang_cycle);
+
+        TextView btnMenu = view.findViewById(R.id.btn_menu);
         TextView btnEmoji = view.findViewById(R.id.btn_emoji);
+        TextView btnClipboard = view.findViewById(R.id.btn_clipboard);
+        TextView btnFontStyle = view.findViewById(R.id.btn_font_style);
+        TextView btnSettingsOpen = view.findViewById(R.id.btn_settings_open);
+        TextView btnMic = view.findViewById(R.id.btn_mic);
 
         Button btnSymbols = view.findViewById(R.id.btn_symbols);
         Button btnComma = view.findViewById(R.id.btn_comma);
@@ -74,31 +133,75 @@ public class MultiLangIME extends InputMethodService {
 
         btnSymbols.setText("?123");
 
-        btnEn.setOnClickListener(v -> { currentMode = "EN"; renderKeys(); });
-        btnGu.setOnClickListener(v -> { currentMode = "GU"; renderKeys(); });
-        btnHi.setOnClickListener(v -> { currentMode = "HI"; renderKeys(); });
+        btnMenu.setOnClickListener(v -> togglePanel(gridMenu));
         btnEmoji.setOnClickListener(v -> {
-            currentMode = "EMOJI".equals(currentMode) ? "EN" : "EMOJI";
+            currentMode = "EMOJI".equals(currentMode) ? PrefsHelper.getDefaultLang(this) : "EMOJI";
             renderKeys();
         });
+        btnClipboard.setOnClickListener(v -> {
+            syncSystemClipboardToStore();
+            renderClipboardChips();
+            togglePanel(clipboardPanel);
+        });
+        btnFontStyle.setOnClickListener(v -> {
+            renderFontChips();
+            togglePanel(fontBar);
+        });
+        btnSettingsOpen.setOnClickListener(v -> openApp());
+        btnMic.setOnClickListener(v -> {
+            Intent i = new Intent(this, VoiceInputActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        });
+
+        view.findViewById(R.id.g_text_sticker).setOnClickListener(v -> {
+            gridMenu.setVisibility(View.GONE);
+            stickerPanel.setVisibility(View.VISIBLE);
+        });
+        view.findViewById(R.id.g_emoji).setOnClickListener(v -> {
+            gridMenu.setVisibility(View.GONE);
+            currentMode = "EMOJI";
+            renderKeys();
+        });
+        view.findViewById(R.id.g_numpad).setOnClickListener(v -> {
+            gridMenu.setVisibility(View.GONE);
+            currentMode = "SYM";
+            renderKeys();
+        });
+        view.findViewById(R.id.g_themes).setOnClickListener(v -> openApp());
+        view.findViewById(R.id.g_gu_qwerty).setOnClickListener(v -> { gridMenu.setVisibility(View.GONE); currentMode = "GU"; renderKeys(); });
+        view.findViewById(R.id.g_en_qwerty).setOnClickListener(v -> { gridMenu.setVisibility(View.GONE); currentMode = "EN"; renderKeys(); });
+        view.findViewById(R.id.g_hi_qwerty).setOnClickListener(v -> { gridMenu.setVisibility(View.GONE); currentMode = "HI"; renderKeys(); });
+
+        view.findViewById(R.id.btn_send_sticker).setOnClickListener(v -> {
+            String t = etStickerText.getText().toString().trim();
+            if (t.isEmpty()) t = "MaaShakti";
+            StickerHelper.shareSticker(this, t);
+            stickerPanel.setVisibility(View.GONE);
+        });
+        view.findViewById(R.id.btn_close_sticker).setOnClickListener(v -> stickerPanel.setVisibility(View.GONE));
+
+        view.findViewById(R.id.clip_manage_btn).setOnClickListener(v -> {
+            Intent i = new Intent(this, ClipboardManagerActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        });
+        view.findViewById(R.id.clip_close_btn).setOnClickListener(v -> clipboardPanel.setVisibility(View.GONE));
+
+        btnLangCycle.setOnClickListener(v -> cycleLang());
+        btnLangToggle.setOnClickListener(v -> cycleLang());
 
         btnSymbols.setOnClickListener(v -> {
-            currentMode = "SYM".equals(currentMode) ? "EN" : "SYM";
+            currentMode = "SYM".equals(currentMode) ? PrefsHelper.getDefaultLang(this) : "SYM";
             btnSymbols.setText("SYM".equals(currentMode) ? "ABC" : "?123");
             renderKeys();
         });
 
-        btnLangToggle.setOnClickListener(v -> {
-            if ("EN".equals(currentMode)) currentMode = "GU";
-            else if ("GU".equals(currentMode)) currentMode = "HI";
-            else currentMode = "EN";
-            renderKeys();
-        });
-
-        btnComma.setOnClickListener(v -> commitText(","));
-        btnDot.setOnClickListener(v -> commitText("."));
-        btnSpace.setOnClickListener(v -> commitText(" "));
+        btnComma.setOnClickListener(v -> commitRawText(","));
+        btnDot.setOnClickListener(v -> commitRawText("."));
+        btnSpace.setOnClickListener(v -> commitRawText(" "));
         btnEnter.setOnClickListener(v -> {
+            feedback();
             InputConnection ic = getCurrentInputConnection();
             if (ic != null) {
                 ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
@@ -110,7 +213,160 @@ public class MultiLangIME extends InputMethodService {
         return view;
     }
 
-    private void commitText(String text) {
+    private void togglePanel(View target) {
+        int nextVis = (target.getVisibility() == View.VISIBLE) ? View.GONE : View.VISIBLE;
+        gridMenu.setVisibility(View.GONE);
+        fontBar.setVisibility(View.GONE);
+        stickerPanel.setVisibility(View.GONE);
+        clipboardPanel.setVisibility(View.GONE);
+        target.setVisibility(nextVis);
+    }
+
+    private void renderFontChips() {
+        fontChipsContainer.removeAllViews();
+        String[][] styles = {
+            {"DEFAULT", "Default"},
+            {"WRITTEN", "Written"},
+            {"BOLD", "BOLD"},
+            {"ITALIC", "italic"},
+            {"OUTLINE", "Outline"},
+            {"CAPITAL", "CAPITAL"},
+            {"MONO", "Mono"},
+            {"GOTHIC", "Gothic"},
+            {"CIRCLED", "Circled"}
+        };
+        for (String[] s : styles) {
+            Button b = new Button(this);
+            b.setText(s[1]);
+            b.setTextColor(currentFontStyle.equals(s[0]) ? Color.parseColor("#69F0AE") : Color.WHITE);
+            b.setTextSize(11f);
+            b.setAllCaps(false);
+            b.setBackgroundResource(currentFontStyle.equals(s[0]) ? R.drawable.key_bg_special : R.drawable.key_bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dpToPx(30)
+            );
+            lp.setMargins(2, 0, 4, 0);
+            b.setLayoutParams(lp);
+            b.setPadding(dpToPx(10), 0, dpToPx(10), 0);
+            b.setOnClickListener(v -> {
+                currentFontStyle = s[0];
+                renderFontChips();
+                Toast.makeText(this, "Font: " + s[1], Toast.LENGTH_SHORT).show();
+            });
+            fontChipsContainer.addView(b);
+        }
+    }
+
+    private void syncSystemClipboardToStore() {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null && cm.hasPrimaryClip()) {
+            ClipData.Item item = cm.getPrimaryClip().getItemAt(0);
+            if (item != null && item.getText() != null) {
+                ClipboardStore.addOrPromoteClip(this, item.getText().toString());
+            }
+        }
+    }
+
+    private void renderClipboardChips() {
+        clipChipsContainer.removeAllViews();
+        List<ClipboardStore.ClipItem> clips = ClipboardStore.getClips(this);
+        if (clips.isEmpty()) {
+            TextView tv = new TextView(this);
+            tv.setText("No saved clips yet");
+            tv.setTextColor(Color.WHITE);
+            tv.setPadding(8, 6, 8, 6);
+            clipChipsContainer.addView(tv);
+            return;
+        }
+        for (ClipboardStore.ClipItem clip : clips) {
+            Button chip = new Button(this);
+            String preview = clip.text.replace("\n", " ");
+            if (preview.length() > 24) preview = preview.substring(0, 24) + "…";
+            chip.setText((clip.pinned ? "📌 " : "") + preview);
+            chip.setTextColor(Color.WHITE);
+            chip.setTextSize(11f);
+            chip.setAllCaps(false);
+            chip.setBackgroundResource(clip.pinned ? R.drawable.key_bg_special : R.drawable.key_bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dpToPx(32)
+            );
+            lp.setMargins(2, 0, 4, 0);
+            chip.setLayoutParams(lp);
+            chip.setPadding(dpToPx(10), 0, dpToPx(10), 0);
+            chip.setOnClickListener(v -> {
+                commitRawText(clip.text);
+                ClipboardStore.addOrPromoteClip(this, clip.text);
+            });
+            chip.setOnLongClickListener(v -> {
+                ClipboardStore.togglePin(this, clip.id);
+                renderClipboardChips();
+                return true;
+            });
+            clipChipsContainer.addView(chip);
+        }
+    }
+
+    private void cycleLang() {
+        if ("EN".equals(currentMode)) currentMode = "GU";
+        else if ("GU".equals(currentMode)) currentMode = "HI";
+        else currentMode = "EN";
+        renderKeys();
+    }
+
+    private void openApp() {
+        Intent i = new Intent(this, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+    }
+
+    private void applyTheme(View root) {
+        FrameLayout kbRoot = root.findViewById(R.id.keyboard_root);
+        ImageView bgImg = root.findViewById(R.id.keyboard_bg_image);
+        LinearLayout overlay = root.findViewById(R.id.keyboard_overlay);
+
+        int alpha = PrefsHelper.getDimAlpha(this);
+        overlay.setBackgroundColor(Color.argb(alpha, 0, 0, 0));
+
+        String mode = PrefsHelper.getThemeMode(this);
+        String uriStr = PrefsHelper.getPhotoUri(this);
+        if ("PHOTO".equals(mode) && uriStr != null && !uriStr.isEmpty()) {
+            bgImg.setVisibility(View.VISIBLE);
+            try {
+                bgImg.setImageURI(Uri.parse(uriStr));
+            } catch (Exception e) {
+                bgImg.setVisibility(View.GONE);
+                kbRoot.setBackgroundResource(R.drawable.keyboard_default_bg);
+            }
+        } else if ("DARK".equals(mode)) {
+            bgImg.setVisibility(View.GONE);
+            kbRoot.setBackgroundColor(Color.parseColor("#111827"));
+        } else {
+            bgImg.setVisibility(View.GONE);
+            kbRoot.setBackgroundResource(R.drawable.keyboard_default_bg);
+        }
+    }
+
+    private void feedback() {
+        if (PrefsHelper.isSoundEnabled(this)) {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) am.playSoundEffect(AudioManager.FX_KEY_CLICK);
+        }
+        if (PrefsHelper.isVibrateEnabled(this)) {
+            Vibrator vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (vib != null && vib.hasVibrator()) vib.vibrate(18);
+        }
+    }
+
+    private void commitStyledText(String text) {
+        String out = "EN".equals(currentMode) ? FontStyler.stylize(text, currentFontStyle) : text;
+        commitRawText(out);
+    }
+
+    private void commitRawText(String text) {
+        feedback();
+        if (PrefsHelper.isPopupEnabled(this)) {
+            Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+        }
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
             ic.commitText(text, 1);
@@ -118,72 +374,105 @@ public class MultiLangIME extends InputMethodService {
     }
 
     private void renderKeys() {
+        if (btnLangCycle != null) {
+            btnLangCycle.setText("GU".equals(currentMode) ? "ગુજ" : ("HI".equals(currentMode) ? "हिं" : "EN"));
+        }
         keysContainer.removeAllViews();
+
+        if ("EMOJI".equals(currentMode)) {
+            List<String> emojis = EmojiPackManager.getActiveEmojis(this);
+            int cols = 10;
+            int keyHeight = dpToPx(PrefsHelper.getKeyHeightDp(this));
+            int marginPx = dpToPx(2);
+
+            for (int i = 0; i < emojis.size(); i += cols) {
+                LinearLayout rowLayout = new LinearLayout(this);
+                rowLayout.setOrientation(LinearLayout.HORIZONTAL);
+                rowLayout.setGravity(Gravity.CENTER);
+                for (int c = i; c < Math.min(i + cols, emojis.size()); c++) {
+                    String em = emojis.get(c);
+                    Button btn = new Button(this);
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, keyHeight, 1.0f);
+                    params.setMargins(marginPx, marginPx, marginPx, marginPx);
+                    btn.setLayoutParams(params);
+                    btn.setPadding(0, 0, 0, 0);
+                    btn.setMinHeight(0);
+                    btn.setMinimumHeight(0);
+                    btn.setBackgroundResource(R.drawable.key_bg);
+                    btn.setText(em);
+                    btn.setTextSize(16f);
+                    btn.setOnClickListener(v -> commitRawText(em));
+                    rowLayout.addView(btn);
+                }
+                keysContainer.addView(rowLayout);
+            }
+            return;
+        }
+
         String[][] rows = EN_ROWS;
         if ("GU".equals(currentMode)) rows = GU_ROWS;
         else if ("HI".equals(currentMode)) rows = HI_ROWS;
         else if ("SYM".equals(currentMode)) rows = SYM_ROWS;
-        else if ("EMOJI".equals(currentMode)) rows = EMOJI_ROWS;
+
+        boolean showNumRow = PrefsHelper.isNumberRowEnabled(this);
+        boolean showSubDigits = PrefsHelper.isSubDigitsEnabled(this);
+        int keyHeight = dpToPx(PrefsHelper.getKeyHeightDp(this));
+        int marginPx = dpToPx(2);
 
         for (int r = 0; r < rows.length; r++) {
+            if (r == 0 && !showNumRow) continue;
+
             String[] row = rows[r];
             LinearLayout rowLayout = new LinearLayout(this);
             rowLayout.setOrientation(LinearLayout.HORIZONTAL);
             rowLayout.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            rowLayout.setLayoutParams(rowParams);
 
-            int keyHeight = (rows.length >= 6) ? 105 : 122;
-
-            for (String key : row) {
+            for (int c = 0; c < row.length; c++) {
+                String key = row[c];
                 Button btn = new Button(this);
                 float weight = ("SHIFT".equals(key) || "BACK".equals(key) || "ABC".equals(key)) ? 1.45f : 1.0f;
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    0, keyHeight, weight
-                );
-                params.setMargins(3, 3, 3, 3);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, keyHeight, weight);
+                params.setMargins(marginPx, marginPx, marginPx, marginPx);
                 btn.setLayoutParams(params);
                 btn.setPadding(0, 0, 0, 0);
+                btn.setMinHeight(0);
+                btn.setMinimumHeight(0);
                 btn.setAllCaps(false);
                 btn.setTextColor(Color.WHITE);
 
                 if ("SHIFT".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText(isShiftOn ? "⬆" : "⇧");
-                    btn.setTextSize(18f);
-                    btn.setOnClickListener(v -> {
-                        isShiftOn = !isShiftOn;
-                        renderKeys();
-                    });
+                    btn.setTextSize(16f);
+                    btn.setOnClickListener(v -> { isShiftOn = !isShiftOn; renderKeys(); });
                 } else if ("BACK".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText("⌫");
-                    btn.setTextSize(18f);
+                    btn.setTextSize(15f);
                     btn.setOnClickListener(v -> {
+                        feedback();
                         InputConnection ic = getCurrentInputConnection();
                         if (ic != null) ic.deleteSurroundingText(1, 0);
                     });
                 } else if ("ABC".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText("ABC");
-                    btn.setTextSize(13f);
-                    btn.setOnClickListener(v -> {
-                        currentMode = "EN";
-                        renderKeys();
-                    });
+                    btn.setTextSize(12f);
+                    btn.setOnClickListener(v -> { currentMode = "EN"; renderKeys(); });
                 } else {
                     btn.setBackgroundResource(R.drawable.key_bg);
                     String label = key;
-                    if ("EN".equals(currentMode) && isShiftOn && key.length() == 1) {
-                        label = key.toUpperCase();
+                    if ("EN".equals(currentMode) && isShiftOn && key.length() == 1) label = key.toUpperCase();
+                    if (r == 0 && "EN".equals(currentMode) && showSubDigits && c < EN_NUMS.length) {
+                        label = key + "\n" + GU_SUBS[c];
+                        btn.setTextSize(10.5f);
+                    } else {
+                        btn.setTextSize(rows.length >= 6 ? 13.5f : 15.5f);
                     }
                     btn.setText(label);
-                    btn.setTextSize(("EMOJI".equals(currentMode)) ? 18f : 17f);
-                    final String outText = label;
-                    btn.setOnClickListener(v -> commitText(outText));
+                    final String outText = ("EN".equals(currentMode) && isShiftOn && key.length() == 1)
+                        ? key.toUpperCase() : key;
+                    btn.setOnClickListener(v -> commitStyledText(outText));
                 }
                 rowLayout.addView(btn);
             }
