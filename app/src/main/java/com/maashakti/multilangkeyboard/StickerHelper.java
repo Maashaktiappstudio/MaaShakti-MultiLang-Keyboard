@@ -1,6 +1,7 @@
 package com.maashakti.multilangkeyboard;
 
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -89,31 +90,58 @@ public class StickerHelper {
         return FileProvider.getUriForFile(ctx, authority, out);
     }
 
+    public static boolean commitAssetStickerToActiveApp(Context ctx, InputConnection ic, EditorInfo editorInfo, String assetPath) {
+        if (ic == null || editorInfo == null) {
+            Toast.makeText(ctx, "Active input field not available", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        File cached = StickerPackManager.copyAssetStickerToCache(ctx, assetPath);
+        if (cached == null || !cached.exists()) {
+            Toast.makeText(ctx, "Sticker load error", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        String mime = assetPath.toLowerCase().endsWith(".webp") ? "image/webp" : "image/png";
+        String authority = ctx.getPackageName() + ".fileprovider";
+        Uri uri = FileProvider.getUriForFile(ctx, authority, cached);
+        return commitUriToActiveApp(ctx, ic, editorInfo, uri, mime);
+    }
+
     public static boolean commitStickerToActiveApp(Context ctx, InputConnection ic, EditorInfo editorInfo, String text) {
         if (ic == null || editorInfo == null) {
             Toast.makeText(ctx, "Active input field not available", Toast.LENGTH_SHORT).show();
             return false;
         }
+        try {
+            Uri uri = createTextStickerPng(ctx, text);
+            return commitUriToActiveApp(ctx, ic, editorInfo, uri, "image/png");
+        } catch (Exception e) {
+            Toast.makeText(ctx, "Sticker error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
+        }
+    }
 
+    private static boolean commitUriToActiveApp(Context ctx, InputConnection ic, EditorInfo editorInfo, Uri uri, String mimeType) {
         String[] mimeTypes = EditorInfoCompat.getContentMimeTypes(editorInfo);
-        boolean supportsPng = false;
+        boolean supports = false;
         if (mimeTypes != null) {
             for (String m : mimeTypes) {
-                if ("image/png".equals(m) || "image/*".equals(m)) {
-                    supportsPng = true;
+                if (mimeType.equals(m) || "image/*".equals(m) || (mimeType.equals("image/webp") && "image/png".equals(m))) {
+                    supports = true;
                     break;
                 }
             }
         }
 
-        if (!supportsPng) {
-            copyStickerToClipboardOnly(ctx, text);
-            Toast.makeText(ctx, "આ એપ સીધું PNG સ્ટીકર સ્વીકારતી નથી — ક્લિપબોર્ડમાં કોપી કર્યું", Toast.LENGTH_LONG).show();
+        if (!supports) {
+            ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newUri(ctx.getContentResolver(), "Sticker", uri));
+            }
+            Toast.makeText(ctx, "આ એપ સીધું સ્ટીકર સ્વીકારતી નથી — ક્લિપબોર્ડમાં કોપી કર્યું", Toast.LENGTH_LONG).show();
             return false;
         }
 
         try {
-            Uri uri = createTextStickerPng(ctx, text);
             String targetPkg = editorInfo.packageName;
             if (targetPkg != null && !targetPkg.isEmpty()) {
                 ctx.grantUriPermission(targetPkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -121,7 +149,7 @@ public class StickerHelper {
 
             InputContentInfoCompat info = new InputContentInfoCompat(
                 uri,
-                new android.content.ClipDescription("Text Sticker", new String[]{"image/png"}),
+                new ClipDescription("MaaShakti Sticker", new String[]{mimeType}),
                 null
             );
 
@@ -135,7 +163,10 @@ public class StickerHelper {
                 Toast.makeText(ctx, "Sticker sent", Toast.LENGTH_SHORT).show();
                 return true;
             } else {
-                copyStickerToClipboardOnly(ctx, text);
+                ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newUri(ctx.getContentResolver(), "Sticker", uri));
+                }
                 Toast.makeText(ctx, "સ્ટીકર મોકલી શકાયું નહીં — ક્લિપબોર્ડમાં કોપી કર્યું", Toast.LENGTH_LONG).show();
                 return false;
             }
@@ -143,15 +174,5 @@ public class StickerHelper {
             Toast.makeText(ctx, "Sticker error: " + e.getMessage(), Toast.LENGTH_LONG).show();
             return false;
         }
-    }
-
-    private static void copyStickerToClipboardOnly(Context ctx, String text) {
-        try {
-            Uri uri = createTextStickerPng(ctx, text);
-            ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) {
-                cm.setPrimaryClip(ClipData.newUri(ctx.getContentResolver(), "Sticker", uri));
-            }
-        } catch (Exception ignored) {}
     }
 }
