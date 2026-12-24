@@ -8,10 +8,13 @@ import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Vibrator;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputConnection;
 import android.widget.Button;
@@ -42,6 +45,23 @@ public class MultiLangIME extends InputMethodService {
     private String currentFontStyle = "DEFAULT";
     private boolean isShiftOn = false;
 
+    // For continuous backspace on long-press
+    private final Handler repeatHandler = new Handler(Looper.getMainLooper());
+    private boolean isBackPressed = false;
+    private final Runnable backRepeatRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (isBackPressed) {
+                deleteOneChar();
+                repeatHandler.postDelayed(this, 60);
+            }
+        }
+    };
+
+    // For quick Toast popup cancellation
+    private Toast activeToast;
+    private final Handler toastHandler = new Handler(Looper.getMainLooper());
+
     private static final String[] EN_NUMS = {"1","2","3","4","5","6","7","8","9","0"};
     private static final String[] GU_SUBS = {"૧","૨","૩","૪","૫","૬","૭","૮","૯","૦"};
 
@@ -52,22 +72,26 @@ public class MultiLangIME extends InputMethodService {
         {"SHIFT","z","x","c","v","b","n","m","BACK"}
     };
 
+    // Matras + Halant (્) moved to top row right below numbers for easy access
     private static final String[][] GU_ROWS = {
         {"૧","૨","૩","૪","૫","૬","૭","૮","૯","૦"},
+        {"ા","િ","ી","ુ","ૂ","ે","ૈ","ો","ૌ","ં","્"},
         {"અ","આ","ઇ","ઈ","ઉ","ઊ","એ","ઐ","ઓ","ઔ"},
         {"ક","ખ","ગ","ઘ","ચ","છ","જ","ઝ","ટ","ઠ"},
         {"ડ","ઢ","ણ","ત","થ","દ","ધ","ન","પ","ફ"},
         {"બ","ભ","મ","ય","ર","લ","વ","શ","ષ","સ"},
-        {"હ","ળ","ક્ષ","જ્ઞ","ા","િ","ી","ુ","ૂ","ે","ૈ","ો","ૌ","ં","BACK"}
+        {"હ","ળ","ક્ષ","જ્ઞ","ઃ","ં","BACK"}
     };
 
+    // Hindi matras + Halant (्) moved to top row right below numbers
     private static final String[][] HI_ROWS = {
         {"१","२","३","४","५","६","७","८","९","०"},
+        {"ा","ि","ी","ु","ू","े","ै","ो","ौ","ं","्"},
         {"अ","आ","इ","ई","उ","ऊ","ए","ऐ","ओ","औ"},
         {"क","ख","ग","घ","च","छ","ज","झ","ट","ठ"},
         {"ड","ढ","ण","त","थ","द","ध","न","प","फ"},
         {"ब","भ","म","य","र","ल","व","श","ष","स"},
-        {"ह","क्ष","त्र","ज्ञ","ा","ि","ी","ु","ू","े","ै","ो","ौ","ं","BACK"}
+        {"ह","क्ष","त्र","ज्ञ","ः","ँ","BACK"}
     };
 
     private static final String[][] SYM_ROWS = {
@@ -214,6 +238,27 @@ public class MultiLangIME extends InputMethodService {
         return view;
     }
 
+    private void deleteOneChar() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) {
+            ic.deleteSurroundingText(1, 0);
+        }
+    }
+
+    private void showShortToast(String text) {
+        if (activeToast != null) {
+            activeToast.cancel();
+        }
+        toastHandler.removeCallbacksAndMessages(null);
+        activeToast = Toast.makeText(this, text, Toast.LENGTH_SHORT);
+        activeToast.show();
+        toastHandler.postDelayed(() -> {
+            if (activeToast != null) {
+                activeToast.cancel();
+            }
+        }, 350);
+    }
+
     private void togglePanel(View target) {
         int nextVis = (target.getVisibility() == View.VISIBLE) ? View.GONE : View.VISIBLE;
         gridMenu.setVisibility(View.GONE);
@@ -252,7 +297,7 @@ public class MultiLangIME extends InputMethodService {
             b.setOnClickListener(v -> {
                 currentFontStyle = s[0];
                 renderFontChips();
-                Toast.makeText(this, "Font: " + s[1], Toast.LENGTH_SHORT).show();
+                showShortToast("Font: " + s[1]);
             });
             fontChipsContainer.addView(b);
         }
@@ -366,7 +411,7 @@ public class MultiLangIME extends InputMethodService {
     private void commitRawText(String text) {
         feedback();
         if (PrefsHelper.isPopupEnabled(this)) {
-            Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+            showShortToast(text);
         }
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
@@ -380,10 +425,12 @@ public class MultiLangIME extends InputMethodService {
         }
         keysContainer.removeAllViews();
 
+        int baseHeightDp = PrefsHelper.getKeyHeightDp(this);
+
         if ("EMOJI".equals(currentMode)) {
             List<String> emojis = EmojiPackManager.getActiveEmojis(this);
             int cols = 10;
-            int keyHeight = dpToPx(PrefsHelper.getKeyHeightDp(this));
+            int keyHeight = dpToPx(Math.max(40, baseHeightDp));
             int marginPx = dpToPx(2);
 
             for (int i = 0; i < emojis.size(); i += cols) {
@@ -411,13 +458,22 @@ public class MultiLangIME extends InputMethodService {
         }
 
         String[][] rows = EN_ROWS;
-        if ("GU".equals(currentMode)) rows = GU_ROWS;
-        else if ("HI".equals(currentMode)) rows = HI_ROWS;
-        else if ("SYM".equals(currentMode)) rows = SYM_ROWS;
+        // EN/SYM have fewer rows (4), so give them taller keys for comfortable typing
+        int effectiveHeightDp = baseHeightDp + 12;
+        if ("GU".equals(currentMode)) {
+            rows = GU_ROWS;
+            effectiveHeightDp = baseHeightDp;
+        } else if ("HI".equals(currentMode)) {
+            rows = HI_ROWS;
+            effectiveHeightDp = baseHeightDp;
+        } else if ("SYM".equals(currentMode)) {
+            rows = SYM_ROWS;
+            effectiveHeightDp = baseHeightDp + 12;
+        }
 
         boolean showNumRow = PrefsHelper.isNumberRowEnabled(this);
         boolean showSubDigits = PrefsHelper.isSubDigitsEnabled(this);
-        int keyHeight = dpToPx(PrefsHelper.getKeyHeightDp(this));
+        int keyHeight = dpToPx(effectiveHeightDp);
         int marginPx = dpToPx(2);
 
         for (int r = 0; r < rows.length; r++) {
@@ -444,21 +500,34 @@ public class MultiLangIME extends InputMethodService {
                 if ("SHIFT".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText(isShiftOn ? "⬆" : "⇧");
-                    btn.setTextSize(16f);
+                    btn.setTextSize(17f);
                     btn.setOnClickListener(v -> { isShiftOn = !isShiftOn; renderKeys(); });
                 } else if ("BACK".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText("⌫");
-                    btn.setTextSize(15f);
-                    btn.setOnClickListener(v -> {
-                        feedback();
-                        InputConnection ic = getCurrentInputConnection();
-                        if (ic != null) ic.deleteSurroundingText(1, 0);
+                    btn.setTextSize(16f);
+                    btn.setOnTouchListener((v, event) -> {
+                        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                            feedback();
+                            deleteOneChar();
+                            isBackPressed = true;
+                            repeatHandler.removeCallbacks(backRepeatRunnable);
+                            repeatHandler.postDelayed(backRepeatRunnable, 400);
+                            v.setPressed(true);
+                            return true;
+                        } else if (event.getAction() == MotionEvent.ACTION_UP
+                                || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                            isBackPressed = false;
+                            repeatHandler.removeCallbacks(backRepeatRunnable);
+                            v.setPressed(false);
+                            return true;
+                        }
+                        return false;
                     });
                 } else if ("ABC".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText("ABC");
-                    btn.setTextSize(12f);
+                    btn.setTextSize(13f);
                     btn.setOnClickListener(v -> { currentMode = "EN"; renderKeys(); });
                 } else {
                     btn.setBackgroundResource(R.drawable.key_bg);
@@ -466,9 +535,9 @@ public class MultiLangIME extends InputMethodService {
                     if ("EN".equals(currentMode) && isShiftOn && key.length() == 1) label = key.toUpperCase();
                     if (r == 0 && "EN".equals(currentMode) && showSubDigits && c < EN_NUMS.length) {
                         label = key + "\n" + GU_SUBS[c];
-                        btn.setTextSize(10.5f);
+                        btn.setTextSize(11f);
                     } else {
-                        btn.setTextSize(rows.length >= 6 ? 13.5f : 15.5f);
+                        btn.setTextSize(rows.length >= 6 ? 14f : 17f);
                     }
                     btn.setText(label);
                     final String outText = ("EN".equals(currentMode) && isShiftOn && key.length() == 1)
