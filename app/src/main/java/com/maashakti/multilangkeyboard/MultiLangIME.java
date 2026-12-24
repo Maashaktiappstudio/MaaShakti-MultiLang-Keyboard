@@ -109,6 +109,21 @@ public class MultiLangIME extends InputMethodService {
         {"SYM","~","`","\\","©","®","™","✓","BACK"}
     };
 
+    private void attachScaleAnimation(View v) {
+        if (v == null) return;
+        v.setOnTouchListener((view, event) -> {
+            try {
+                int action = event.getAction();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    view.animate().scaleX(0.92f).scaleY(0.92f).setDuration(45).start();
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    view.animate().scaleX(1.0f).scaleY(1.0f).setDuration(75).start();
+                }
+            } catch (Throwable ignored) {}
+            return false; // allow normal OnClickListener + Ripple to fire
+        });
+    }
+
     private int dpToPx(int dp) {
         return Math.round(TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics()
@@ -520,6 +535,7 @@ public class MultiLangIME extends InputMethodService {
                     btn.setText(em);
                     btn.setTextSize(16f);
                     btn.setOnClickListener(v -> commitRawText(em));
+                    attachScaleAnimation(btn);
                     rowLayout.addView(btn);
                 }
                 keysContainer.addView(rowLayout);
@@ -574,6 +590,7 @@ public class MultiLangIME extends InputMethodService {
                     btn.setText(isShiftOn ? "⬆" : "⇧");
                     btn.setTextSize(17f);
                     btn.setOnClickListener(v -> { isShiftOn = !isShiftOn; renderKeys(); });
+                    attachScaleAnimation(btn);
                 } else if ("BACK".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText("⌫");
@@ -586,12 +603,14 @@ public class MultiLangIME extends InputMethodService {
                             repeatHandler.removeCallbacks(backRepeatRunnable);
                             repeatHandler.postDelayed(backRepeatRunnable, 400);
                             v.setPressed(true);
+                            v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(45).start();
                             return true;
                         } else if (event.getAction() == MotionEvent.ACTION_UP
                                 || event.getAction() == MotionEvent.ACTION_CANCEL) {
                             isBackPressed = false;
                             repeatHandler.removeCallbacks(backRepeatRunnable);
                             v.setPressed(false);
+                            v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(75).start();
                             return true;
                         }
                         return false;
@@ -601,16 +620,19 @@ public class MultiLangIME extends InputMethodService {
                     btn.setText("ABC");
                     btn.setTextSize(13f);
                     btn.setOnClickListener(v -> { currentMode = "EN"; renderKeys(); });
+                    attachScaleAnimation(btn);
                 } else if ("SYM_EXT".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText("€£¥");
                     btn.setTextSize(12f);
                     btn.setOnClickListener(v -> { currentMode = "SYM_EXT"; renderKeys(); });
+                    attachScaleAnimation(btn);
                 } else if ("SYM".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);
                     btn.setText("123");
                     btn.setTextSize(12f);
                     btn.setOnClickListener(v -> { currentMode = "SYM"; renderKeys(); });
+                    attachScaleAnimation(btn);
                 } else {
                     btn.setBackgroundResource(R.drawable.key_bg);
                     String label = key;
@@ -625,6 +647,7 @@ public class MultiLangIME extends InputMethodService {
                     final String outText = ("EN".equals(currentMode) && isShiftOn && key.length() == 1)
                         ? key.toUpperCase() : key;
                     btn.setOnClickListener(v -> commitStyledText(outText));
+                    attachScaleAnimation(btn);
                 }
                 rowLayout.addView(btn);
             }
