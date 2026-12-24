@@ -250,13 +250,17 @@ public class MultiLangIME extends InputMethodService {
     }
 
     private void showShortToast(String text) {
-        if (activeToast != null) activeToast.cancel();
-        toastHandler.removeCallbacksAndMessages(null);
-        activeToast = Toast.makeText(this, text, Toast.LENGTH_SHORT);
-        activeToast.show();
-        toastHandler.postDelayed(() -> {
+        try {
             if (activeToast != null) activeToast.cancel();
-        }, 350);
+            toastHandler.removeCallbacksAndMessages(null);
+            activeToast = Toast.makeText(this, text, Toast.LENGTH_SHORT);
+            activeToast.show();
+            toastHandler.postDelayed(() -> {
+                try {
+                    if (activeToast != null) activeToast.cancel();
+                } catch (Throwable ignored) {}
+            }, 350);
+        } catch (Throwable ignored) {}
     }
 
     private void togglePanel(View target) {
@@ -417,28 +421,47 @@ public class MultiLangIME extends InputMethodService {
     }
 
     private void feedback() {
-        if (PrefsHelper.isSoundEnabled(this)) {
-            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            if (am != null) am.playSoundEffect(AudioManager.FX_KEY_CLICK);
-        }
-        if (PrefsHelper.isVibrateEnabled(this)) {
-            Vibrator vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (vib != null && vib.hasVibrator()) vib.vibrate(18);
-        }
+        try {
+            if (PrefsHelper.isSoundEnabled(this)) {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) am.playSoundEffect(AudioManager.FX_KEY_CLICK);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            if (PrefsHelper.isVibrateEnabled(this)) {
+                Vibrator vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (vib != null && vib.hasVibrator()) {
+                    vib.vibrate(18);
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void commitStyledText(String text) {
-        String out = "EN".equals(currentMode) ? FontStyler.stylize(text, currentFontStyle) : text;
+        String out = text;
+        try {
+            if ("EN".equals(currentMode)) {
+                out = FontStyler.stylize(text, currentFontStyle);
+            }
+        } catch (Throwable ignored) {
+            out = text;
+        }
         commitRawText(out);
     }
 
     private void commitRawText(String text) {
         feedback();
-        if (PrefsHelper.isPopupEnabled(this)) {
-            showShortToast(text);
-        }
-        InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.commitText(text, 1);
+        try {
+            if (PrefsHelper.isPopupEnabled(this)) {
+                showShortToast(text);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null && text != null) {
+                ic.commitText(text, 1);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void renderKeys() {
