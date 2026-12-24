@@ -36,8 +36,10 @@ public class ClipboardStore {
             JSONArray arr = new JSONArray(raw);
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.getJSONObject(i);
+                String id = o.optString("id", "");
+                if (id.isEmpty()) id = "clip_" + i + "_" + o.optLong("ts", 0L);
                 list.add(new ClipItem(
-                    o.optString("id", String.valueOf(i)),
+                    id,
                     o.optString("text", ""),
                     o.optBoolean("pinned", false),
                     o.optLong("ts", 0L)
@@ -63,7 +65,7 @@ public class ClipboardStore {
                 arr.put(o);
             } catch (Exception ignored) {}
         }
-        PrefsHelper.getPrefs(ctx).edit().putString(KEY_CLIPS, arr.toString()).apply();
+        PrefsHelper.getPrefs(ctx).edit().putString(KEY_CLIPS, arr.toString()).commit();
     }
 
     public static void addOrPromoteClip(Context ctx, String text) {
@@ -79,7 +81,7 @@ public class ClipboardStore {
                 return;
             }
         }
-        String id = String.valueOf(System.currentTimeMillis()) + "_" + (int)(Math.random() * 1000);
+        String id = String.valueOf(System.currentTimeMillis()) + "_" + (int)(Math.random() * 100000);
         list.add(0, new ClipItem(id, trimmed, false, System.currentTimeMillis()));
 
         List<ClipItem> pinned = new ArrayList<>();

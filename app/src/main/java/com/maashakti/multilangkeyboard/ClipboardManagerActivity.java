@@ -18,6 +18,7 @@ import java.util.List;
 public class ClipboardManagerActivity extends AppCompatActivity {
 
     private LinearLayout listContainer;
+    private boolean skipNextClipboardSync = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,7 +30,7 @@ public class ClipboardManagerActivity extends AppCompatActivity {
         Button btnAdd = findViewById(R.id.btn_add_clip);
         Button btnClearUnpinned = findViewById(R.id.btn_clear_unpinned);
 
-        syncSystemClipboard();
+        syncSystemClipboardOnce();
 
         btnAdd.setOnClickListener(v -> {
             String t = etNew.getText().toString().trim();
@@ -42,6 +43,7 @@ public class ClipboardManagerActivity extends AppCompatActivity {
 
         btnClearUnpinned.setOnClickListener(v -> {
             ClipboardStore.clearUnpinned(this);
+            skipNextClipboardSync = true;
             renderList();
             Toast.makeText(this, "Unpinned clips cleared", Toast.LENGTH_SHORT).show();
         });
@@ -49,7 +51,8 @@ public class ClipboardManagerActivity extends AppCompatActivity {
         renderList();
     }
 
-    private void syncSystemClipboard() {
+    private void syncSystemClipboardOnce() {
+        if (skipNextClipboardSync) return;
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null && cm.hasPrimaryClip()) {
             ClipData.Item item = cm.getPrimaryClip().getItemAt(0);
@@ -121,9 +124,22 @@ public class ClipboardManagerActivity extends AppCompatActivity {
             Button btnDelete = new Button(this);
             btnDelete.setText("Delete");
             btnDelete.setAllCaps(false);
+            final String targetId = clip.id;
+            final String targetText = clip.text;
             btnDelete.setOnClickListener(v -> {
-                ClipboardStore.deleteClip(this, clip.id);
+                ClipboardStore.deleteClip(this, targetId);
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip()) {
+                    ClipData.Item item = cm.getPrimaryClip().getItemAt(0);
+                    if (item != null && item.getText() != null && targetText.equals(item.getText().toString().trim())) {
+                        try {
+                            cm.setPrimaryClip(ClipData.newPlainText("", ""));
+                        } catch (Exception ignored) {}
+                    }
+                }
+                skipNextClipboardSync = true;
                 renderList();
+                Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show();
             });
 
             actions.addView(btnPin);

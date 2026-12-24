@@ -198,7 +198,7 @@ public class MultiLangIME extends InputMethodService {
         view.findViewById(R.id.btn_send_sticker).setOnClickListener(v -> {
             String t = etStickerText.getText().toString().trim();
             if (t.isEmpty()) t = "MaaShakti";
-            StickerHelper.shareSticker(this, t);
+            StickerHelper.commitStickerToActiveApp(this, getCurrentInputConnection(), getCurrentInputEditorInfo(), t);
             stickerPanel.setVisibility(View.GONE);
         });
         view.findViewById(R.id.btn_close_sticker).setOnClickListener(v -> stickerPanel.setVisibility(View.GONE));

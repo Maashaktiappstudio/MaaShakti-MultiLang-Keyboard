@@ -1,5 +1,7 @@
 package com.maashakti.multilangkeyboard;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -8,8 +10,15 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
+import androidx.core.view.inputmethod.EditorInfoCompat;
+import androidx.core.view.inputmethod.InputConnectionCompat;
+import androidx.core.view.inputmethod.InputContentInfoCompat;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -45,8 +54,8 @@ public class StickerHelper {
         shadowPaint.setTypeface(tf);
         shadowPaint.setColor(Color.parseColor("#8A4C5E"));
 
-        float width = Math.max(260f, textPaint.measureText(text) + 90f);
-        int w = Math.min(1024, Math.round(width));
+        float measuredW = textPaint.measureText(text);
+        int w = Math.max(260, Math.min(1280, Math.round(measuredW + 100f)));
         int h = 240;
 
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
@@ -60,23 +69,89 @@ public class StickerHelper {
         canvas.drawText(text, x, y, textPaint);
 
         File dir = new File(ctx.getCacheDir(), "stickers");
-        if (!dir.exists()) dir.mkdirs();
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new IllegalStateException("Cannot create stickers cache dir");
+        }
         File out = new File(dir, "sticker_" + System.currentTimeMillis() + ".png");
 
         try (FileOutputStream fos = new FileOutputStream(out)) {
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
-        } catch (Exception ignored) {}
+            if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, fos)) {
+                throw new IllegalStateException("PNG compress failed");
+            }
+            fos.flush();
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to write sticker PNG", e);
+        } finally {
+            bmp.recycle();
+        }
 
-        return FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", out);
+        String authority = ctx.getPackageName() + ".fileprovider";
+        return FileProvider.getUriForFile(ctx, authority, out);
     }
 
-    public static void shareSticker(Context ctx, String text) {
-        Uri uri = createTextStickerPng(ctx, text);
-        Intent intent = new Intent(Intent.ACTION_SEND);
-        intent.setType("image/png");
-        intent.putExtra(Intent.EXTRA_STREAM, uri);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        ctx.startActivity(Intent.createChooser(intent, "Send Text Sticker").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    public static boolean commitStickerToActiveApp(Context ctx, InputConnection ic, EditorInfo editorInfo, String text) {
+        if (ic == null || editorInfo == null) {
+            Toast.makeText(ctx, "Active input field not available", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+
+        String[] mimeTypes = EditorInfoCompat.getContentMimeTypes(editorInfo);
+        boolean supportsPng = false;
+        if (mimeTypes != null) {
+            for (String m : mimeTypes) {
+                if ("image/png".equals(m) || "image/*".equals(m)) {
+                    supportsPng = true;
+                    break;
+                }
+            }
+        }
+
+        if (!supportsPng) {
+            copyStickerToClipboardOnly(ctx, text);
+            Toast.makeText(ctx, "આ એપ સીધું PNG સ્ટીકર સ્વીકારતી નથી — ક્લિપબોર્ડમાં કોપી કર્યું", Toast.LENGTH_LONG).show();
+            return false;
+        }
+
+        try {
+            Uri uri = createTextStickerPng(ctx, text);
+            String targetPkg = editorInfo.packageName;
+            if (targetPkg != null && !targetPkg.isEmpty()) {
+                ctx.grantUriPermission(targetPkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+
+            InputContentInfoCompat info = new InputContentInfoCompat(
+                uri,
+                new android.content.ClipDescription("Text Sticker", new String[]{"image/png"}),
+                null
+            );
+
+            int flags = 0;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+                flags |= InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION;
+            }
+
+            boolean committed = InputConnectionCompat.commitContent(ic, editorInfo, info, flags, null);
+            if (committed) {
+                Toast.makeText(ctx, "Sticker sent", Toast.LENGTH_SHORT).show();
+                return true;
+            } else {
+                copyStickerToClipboardOnly(ctx, text);
+                Toast.makeText(ctx, "સ્ટીકર મોકલી શકાયું નહીં — ક્લિપબોર્ડમાં કોપી કર્યું", Toast.LENGTH_LONG).show();
+                return false;
+            }
+        } catch (Exception e) {
+            Toast.makeText(ctx, "Sticker error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
+        }
+    }
+
+    private static void copyStickerToClipboardOnly(Context ctx, String text) {
+        try {
+            Uri uri = createTextStickerPng(ctx, text);
+            ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newUri(ctx.getContentResolver(), "Sticker", uri));
+            }
+        } catch (Exception ignored) {}
     }
 }
