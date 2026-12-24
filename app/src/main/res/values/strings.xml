@@ -4,4 +4,5 @@
     <string name="subtype_en">English</string>
     <string name="subtype_gu">ગુજરાતી</string>
     <string name="subtype_hi">हिन्दी</string>
+    <string name="label_symbols">&#63;123</string>
 </resources>
