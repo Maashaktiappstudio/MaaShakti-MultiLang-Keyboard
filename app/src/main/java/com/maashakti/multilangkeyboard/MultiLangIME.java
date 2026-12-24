@@ -13,7 +13,7 @@ import android.widget.TextView;
 public class MultiLangIME extends InputMethodService {
 
     private LinearLayout keysContainer;
-    private String currentMode = "EN"; // EN, GU, HI, SYM, EMOJI
+    private String currentMode = "EN";
     private boolean isShiftOn = false;
 
     private static final String[][] EN_ROWS = {
