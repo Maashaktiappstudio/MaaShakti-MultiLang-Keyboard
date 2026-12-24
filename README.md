@@ -1,29 +1,16 @@
-# Maa Shakti MultiLang Keyboard
+# MaaShakti MultiLang Keyboard v2
 
-Android `InputMethodService` (IME) keyboard supporting **English**, **ગુજરાતી (Gujarati)**, and **हिन्दी (Hindi)**, built under **Maa Shakti App Studio** and compiled via GitHub Actions.
+Desh-style transparent Android `InputMethodService` keyboard supporting **English (EN)**, **ગુજરાતી (GU)**, **हिन्दी (HI)**, **Symbols (`?123`)**, and **Emoji (`☺`)**.
 
-## Features
-- **3-Language Switching:** Switch between English, Gujarati, and Hindi layouts from a single toggle key.
-- **Number & Symbol Support:** Quick numeric and punctuation input alongside standard text keys.
-- **System-Wide Input:** Works across messaging, browser, spreadsheet, and note apps once enabled in Android settings.
-- **Automated APK Build:** Compiles debug APK automatically using GitHub Actions.
+## Custom Photo Background
+To use your own photo (e.g. Maa Shakti) as the keyboard background:
+1. Place your image at `app/src/main/res/drawable/keyboard_bg.jpg`.
+2. In `app/src/main/res/layout/keyboard_view.xml`, change:
+   `android:background="@drawable/keyboard_default_bg"`
+   to:
+   `android:background="@drawable/keyboard_bg"`
 
-## Repository Structure
-```text
-MaaShakti-MultiLang-Keyboard/
-├── .github/workflows/build.yml
-├── app/
-│   ├── build.gradle
-│   └── src/main/
-│       ├── AndroidManifest.xml
-│       ├── java/com/maashakti/keyboard/
-│       │   ├── MultiLangIME.java
-│       │   └── MainActivity.java
-│       └── res/
-│           ├── xml/method.xml
-│           └── layout/
-│               ├── keyboard_view.xml
-│               └── activity_main.xml
-├── build.gradle
-├── settings.gradle
-└── README.md
+## Build APK on GitHub Actions
+1. Unzip and upload/push all files to your GitHub repository (`main` branch).
+2. Open the **Actions** tab and wait for **Build Android Keyboard APK** to finish.
+3. Download the APK from **Artifacts → MaaShakti-MultiLang-Keyboard-v2-debug**.
