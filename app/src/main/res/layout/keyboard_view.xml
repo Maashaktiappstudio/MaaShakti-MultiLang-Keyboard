@@ -5,22 +5,31 @@
     android:layout_height="wrap_content"
     android:background="@drawable/keyboard_default_bg">
 
+    <ImageView
+        android:id="@+id/keyboard_bg_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
     <LinearLayout
+        android:id="@+id/keyboard_overlay"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:background="#40000000"
-        android:paddingStart="3dp"
-        android:paddingEnd="3dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="6dp">
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="4dp">
 
+        <!-- Top Toolbar -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginBottom="4dp">
+            android:layout_marginBottom="2dp">
 
             <TextView
                 android:id="@+id/btn_menu"
@@ -30,7 +39,7 @@
                 android:gravity="center"
                 android:text="⊞"
                 android:textColor="#FFFFFF"
-                android:textSize="18sp" />
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/btn_emoji"
@@ -40,7 +49,7 @@
                 android:gravity="center"
                 android:text="☺"
                 android:textColor="#FFFFFF"
-                android:textSize="18sp" />
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/btn_clipboard"
@@ -50,40 +59,39 @@
                 android:gravity="center"
                 android:text="📋"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/btn_font_style"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="A"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/btn_lang_cycle"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1.2"
+                android:layout_weight="1.1"
                 android:gravity="center"
                 android:text="EN"
                 android:textColor="#FFFFFF"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/btn_gu_quick"
+                android:id="@+id/btn_settings_open"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1.2"
+                android:layout_weight="1"
                 android:gravity="center"
-                android:text="ગુજ"
+                android:text="⚙"
                 android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btn_hi_quick"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1.2"
-                android:gravity="center"
-                android:text="हिं"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/btn_mic"
@@ -93,7 +101,231 @@
                 android:gravity="center"
                 android:text="🎤"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Font Styles Bar -->
+        <HorizontalScrollView
+            android:id="@+id/font_bar"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:visibility="gone"
+            android:layout_marginBottom="2dp">
+
+            <LinearLayout
+                android:id="@+id/font_chips_container"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <!-- Grid Menu -->
+        <LinearLayout
+            android:id="@+id/grid_menu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:background="#88000000"
+            android:padding="4dp"
+            android:layout_marginBottom="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/g_text_sticker"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/key_bg_special"
+                    android:text="Text Sticker"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10sp"
+                    android:layout_margin="1dp" />
+
+                <Button
+                    android:id="@+id/g_emoji"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/key_bg"
+                    android:text="Emoji"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10sp"
+                    android:layout_margin="1dp" />
+
+                <Button
+                    android:id="@+id/g_numpad"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/key_bg"
+                    android:text="1234"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10sp"
+                    android:layout_margin="1dp" />
+
+                <Button
+                    android:id="@+id/g_themes"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/key_bg"
+                    android:text="Themes"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10sp"
+                    android:layout_margin="1dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:orientation="horizontal"
+                android:layout_marginTop="2dp">
+
+                <Button
+                    android:id="@+id/g_gu_qwerty"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/key_bg_special"
+                    android:text="ગુજરાતી"
+                    android:textColor="#69F0AE"
+                    android:textSize="11sp"
+                    android:layout_margin="1dp" />
+
+                <Button
+                    android:id="@+id/g_en_qwerty"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/key_bg"
+                    android:text="English"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:layout_margin="1dp" />
+
+                <Button
+                    android:id="@+id/g_hi_qwerty"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/key_bg"
+                    android:text="हिन्दी"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:layout_margin="1dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Text Sticker Maker Panel -->
+        <LinearLayout
+            android:id="@+id/sticker_panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            android:background="#88000000"
+            android:padding="4dp"
+            android:layout_marginBottom="2dp">
+
+            <EditText
+                android:id="@+id/et_sticker_text"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:hint="સ્ટીકર ટેક્સ્ટ (દા.ત. Mahesh)"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#CCFFFFFF"
+                android:background="#33000000"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_send_sticker"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/key_bg_special"
+                android:text="Send PNG"
+                android:textColor="#69F0AE"
+                android:textSize="11sp"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/btn_close_sticker"
+                android:layout_width="36dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/key_bg"
+                android:text="✕"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <!-- Saved Clipboard Panel -->
+        <LinearLayout
+            android:id="@+id/clipboard_panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:background="#66000000"
+            android:padding="4dp"
+            android:layout_marginBottom="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Saved Clips (Pinned first)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/clip_manage_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:background="@drawable/key_bg_special"
+                    android:text="Edit / Pin"
+                    android:textColor="#69F0AE"
+                    android:textSize="10sp"
+                    android:textAllCaps="false"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp" />
+
+                <Button
+                    android:id="@+id/clip_close_btn"
+                    android:layout_width="38dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/key_bg_special"
+                    android:text="✕"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp">
+
+                <LinearLayout
+                    android:id="@+id/clip_chips_container"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
         </LinearLayout>
 
         <LinearLayout
@@ -104,9 +336,9 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="40dp"
             android:orientation="horizontal"
-            android:layout_marginTop="4dp">
+            android:layout_marginTop="2dp">
 
             <Button
                 android:id="@+id/btn_symbols"
@@ -116,7 +348,7 @@
                 android:background="@drawable/key_bg_special"
                 android:text="@string/label_symbols"
                 android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textAllCaps="false"
                 android:layout_margin="2dp" />
 
@@ -128,7 +360,7 @@
                 android:background="@drawable/key_bg"
                 android:text=","
                 android:textColor="#FFFFFF"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:layout_margin="2dp" />
 
             <Button
@@ -139,7 +371,7 @@
                 android:background="@drawable/key_bg_special"
                 android:text="અ"
                 android:textColor="#69F0AE"
-                android:textSize="17sp"
+                android:textSize="16sp"
                 android:textStyle="bold"
                 android:layout_margin="2dp" />
 
@@ -151,7 +383,7 @@
                 android:background="@drawable/key_bg"
                 android:text="MaaShakti Keyboard"
                 android:textColor="#E0FFFFFF"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textAllCaps="false"
                 android:layout_margin="2dp" />
 
@@ -163,7 +395,7 @@
                 android:background="@drawable/key_bg"
                 android:text="."
                 android:textColor="#FFFFFF"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:layout_margin="2dp" />
 
             <Button
@@ -174,7 +406,7 @@
                 android:background="@drawable/key_bg_special"
                 android:text="↵"
                 android:textColor="#FFFFFF"
-                android:textSize="20sp"
+                android:textSize="18sp"
                 android:layout_margin="2dp" />
         </LinearLayout>
     </LinearLayout>
