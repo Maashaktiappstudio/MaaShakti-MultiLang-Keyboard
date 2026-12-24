@@ -98,8 +98,15 @@ public class MultiLangIME extends InputMethodService {
     private static final String[][] SYM_ROWS = {
         {"1","2","3","4","5","6","7","8","9","0"},
         {"@","#","₹","_","&","-","+","(",")","/"},
-        {"*","\"","'",":",";","!","?","%","=","₹"},
-        {"ABC","[","]","{","}","<",">","^","BACK"}
+        {"*","\"","'",":",";","!","?","%","=","$"},
+        {"SYM_EXT","[","]","{","}","<",">","^","BACK"}
+    };
+
+    private static final String[][] SYM_EXT_ROWS = {
+        {"€","£","¥","₩","¢","₽","฿","₺","₫","₱"},
+        {"₪","₦","₡","₴","₸","₭","₲","₵","£","±"},
+        {"×","÷","=","≈","≠","≤","≥","°","•","|"},
+        {"SYM","~","`","\\","©","®","™","✓","BACK"}
     };
 
     private int dpToPx(int dp) {
@@ -531,6 +538,9 @@ public class MultiLangIME extends InputMethodService {
         } else if ("SYM".equals(currentMode)) {
             rows = SYM_ROWS;
             effectiveHeightDp = baseHeightDp + 12;
+        } else if ("SYM_EXT".equals(currentMode)) {
+            rows = SYM_EXT_ROWS;
+            effectiveHeightDp = baseHeightDp + 12;
         }
 
         boolean showNumRow = PrefsHelper.isNumberRowEnabled(this);
@@ -549,7 +559,7 @@ public class MultiLangIME extends InputMethodService {
             for (int c = 0; c < row.length; c++) {
                 String key = row[c];
                 Button btn = new Button(this);
-                float weight = ("SHIFT".equals(key) || "BACK".equals(key) || "ABC".equals(key)) ? 1.45f : 1.0f;
+                float weight = ("SHIFT".equals(key) || "BACK".equals(key) || "ABC".equals(key) || "SYM_EXT".equals(key) || "SYM".equals(key)) ? 1.45f : 1.0f;
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, keyHeight, weight);
                 params.setMargins(marginPx, marginPx, marginPx, marginPx);
                 btn.setLayoutParams(params);
@@ -591,6 +601,16 @@ public class MultiLangIME extends InputMethodService {
                     btn.setText("ABC");
                     btn.setTextSize(13f);
                     btn.setOnClickListener(v -> { currentMode = "EN"; renderKeys(); });
+                } else if ("SYM_EXT".equals(key)) {
+                    btn.setBackgroundResource(R.drawable.key_bg_special);
+                    btn.setText("€£¥");
+                    btn.setTextSize(12f);
+                    btn.setOnClickListener(v -> { currentMode = "SYM_EXT"; renderKeys(); });
+                } else if ("SYM".equals(key)) {
+                    btn.setBackgroundResource(R.drawable.key_bg_special);
+                    btn.setText("123");
+                    btn.setTextSize(12f);
+                    btn.setOnClickListener(v -> { currentMode = "SYM"; renderKeys(); });
                 } else {
                     btn.setBackgroundResource(R.drawable.key_bg);
                     String label = key;
