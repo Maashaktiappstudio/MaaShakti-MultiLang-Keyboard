@@ -27,6 +27,7 @@ import java.util.List;
 
 public class MultiLangIME extends InputMethodService {
 
+    private View rootView;
     private LinearLayout keysContainer;
     private LinearLayout gridMenu;
     private HorizontalScrollView fontBar;
@@ -92,9 +93,8 @@ public class MultiLangIME extends InputMethodService {
             commitRawText(voiceText + " ");
             PrefsHelper.setLastVoiceText(this, "");
         }
-        View root = getInputView();
-        if (root != null) {
-            applyTheme(root);
+        if (rootView != null) {
+            applyTheme(rootView);
             renderKeys();
         }
     }
@@ -102,6 +102,7 @@ public class MultiLangIME extends InputMethodService {
     @Override
     public View onCreateInputView() {
         View view = getLayoutInflater().inflate(R.layout.keyboard_view, null);
+        rootView = view;
         currentMode = PrefsHelper.getDefaultLang(this);
         isShiftOn = PrefsHelper.isAutoShiftEnabled(this);
 
