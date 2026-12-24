@@ -72,6 +72,8 @@ public class MultiLangIME extends InputMethodService {
         Button btnDot = view.findViewById(R.id.btn_dot);
         Button btnEnter = view.findViewById(R.id.btn_enter);
 
+        btnSymbols.setText("?123");
+
         btnEn.setOnClickListener(v -> { currentMode = "EN"; renderKeys(); });
         btnGu.setOnClickListener(v -> { currentMode = "GU"; renderKeys(); });
         btnHi.setOnClickListener(v -> { currentMode = "HI"; renderKeys(); });
