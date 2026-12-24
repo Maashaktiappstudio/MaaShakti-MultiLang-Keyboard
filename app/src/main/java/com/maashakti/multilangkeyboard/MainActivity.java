@@ -1,7 +1,11 @@
 package com.maashakti.multilangkeyboard;
 
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.Editable;
@@ -10,6 +14,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.SeekBar;
@@ -21,11 +26,42 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+
 public class MainActivity extends AppCompatActivity {
 
     private LinearLayout tabLayouts, tabThemes, tabSettings;
-    private TextView navLayouts, navThemes, navSettings, tvHeightLabel, tvPhotoStatus, tvPackStatus, tvFontPackStatus;
+    private TextView navLayouts, navThemes, navSettings, tvHeightLabel, tvPhotoStatus, tvPackStatus, tvFontPackStatus, tvCropPosLabel;
+    private ImageView ivPhotoPreview;
+    private SeekBar sbCropPos;
     private ActivityResultLauncher<String[]> photoPicker;
+
+    private static final int[] BG_COLORS = {
+        Color.parseColor("#111827"), // Dark Slate
+        Color.parseColor("#0D47A1"), // Deep Blue
+        Color.parseColor("#4A148C"), // Deep Purple
+        Color.parseColor("#0F3D2E"), // Deep Green
+        Color.parseColor("#880E4F"), // Maroon / Pink
+        Color.parseColor("#BF360C"), // Deep Orange
+        Color.parseColor("#000000"), // Pure Black
+        Color.parseColor("#37474F"), // Blue Grey
+        Color.parseColor("#1B5E20"), // Forest Green
+        Color.parseColor("#FFFFFF")  // White
+    };
+
+    private static final int[] TEXT_COLORS = {
+        Color.WHITE,
+        Color.parseColor("#FFEB3B"), // Yellow
+        Color.parseColor("#69F0AE"), // Mint Green
+        Color.parseColor("#00E5FF"), // Cyan
+        Color.parseColor("#FF80AB"), // Light Pink
+        Color.parseColor("#FFB74D"), // Orange
+        Color.parseColor("#FF5252"), // Red
+        Color.parseColor("#111827"), // Dark Black
+        Color.parseColor("#E0E0E0")  // Light Grey
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,6 +80,9 @@ public class MainActivity extends AppCompatActivity {
         tvPhotoStatus = findViewById(R.id.tv_photo_status);
         tvPackStatus = findViewById(R.id.tv_pack_status);
         tvFontPackStatus = findViewById(R.id.tv_font_pack_status);
+        tvCropPosLabel = findViewById(R.id.tv_crop_pos_label);
+        ivPhotoPreview = findViewById(R.id.iv_photo_preview);
+        sbCropPos = findViewById(R.id.sb_crop_pos);
 
         photoPicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
@@ -56,10 +95,12 @@ public class MainActivity extends AppCompatActivity {
                     } catch (Exception ignored) {}
                     PrefsHelper.setPhotoUri(this, uri.toString());
                     PrefsHelper.setThemeMode(this, "PHOTO");
-                    tvPhotoStatus.setText("Photo selected");
+                    int pos = PrefsHelper.getPhotoCropPos(this);
+                    cropAndSavePhoto(uri, pos);
                     RadioButton rbPhoto = findViewById(R.id.rb_theme_photo);
                     rbPhoto.setChecked(true);
-                    Toast.makeText(this, "Background photo updated", Toast.LENGTH_SHORT).show();
+                    showPhotoCropControls(true);
+                    Toast.makeText(this, "Photo cropped & saved!", Toast.LENGTH_SHORT).show();
                 }
             }
         );
@@ -98,23 +139,53 @@ public class MainActivity extends AppCompatActivity {
         swSub.setOnCheckedChangeListener((b, c) -> PrefsHelper.setSubDigitsEnabled(this, c));
         swShift.setOnCheckedChangeListener((b, c) -> PrefsHelper.setAutoShiftEnabled(this, c));
 
+        // Themes
         RadioButton rbBlue = findViewById(R.id.rb_theme_blue);
         RadioButton rbDark = findViewById(R.id.rb_theme_dark);
+        RadioButton rbCustom = findViewById(R.id.rb_theme_custom);
         RadioButton rbPhoto = findViewById(R.id.rb_theme_photo);
         String theme = PrefsHelper.getThemeMode(this);
         rbBlue.setChecked("BLUE".equals(theme));
         rbDark.setChecked("DARK".equals(theme));
+        rbCustom.setChecked("CUSTOM".equals(theme));
         rbPhoto.setChecked("PHOTO".equals(theme));
 
         rbBlue.setOnClickListener(v -> PrefsHelper.setThemeMode(this, "BLUE"));
         rbDark.setOnClickListener(v -> PrefsHelper.setThemeMode(this, "DARK"));
+        rbCustom.setOnClickListener(v -> PrefsHelper.setThemeMode(this, "CUSTOM"));
         rbPhoto.setOnClickListener(v -> PrefsHelper.setThemeMode(this, "PHOTO"));
+
+        // Color Palettes
+        buildColorPalette(findViewById(R.id.bg_color_palette), BG_COLORS, true);
+        buildColorPalette(findViewById(R.id.text_color_palette), TEXT_COLORS, false);
 
         Button btnPhoto = findViewById(R.id.btn_pick_photo);
         btnPhoto.setOnClickListener(v -> photoPicker.launch(new String[]{"image/*"}));
-        if (!PrefsHelper.getPhotoUri(this).isEmpty()) {
-            tvPhotoStatus.setText("Photo selected");
+
+        File croppedFile = new File(getFilesDir(), "bg_cropped.jpg");
+        if (croppedFile.exists()) {
+            tvPhotoStatus.setText("Photo: Ready (Cropped)");
+            ivPhotoPreview.setImageBitmap(BitmapFactory.decodeFile(croppedFile.getAbsolutePath()));
+            showPhotoCropControls(true);
         }
+
+        int cropPos = PrefsHelper.getPhotoCropPos(this);
+        sbCropPos.setProgress(cropPos);
+        tvCropPosLabel.setText("Photo Crop Position: " + cropPos + "%");
+        sbCropPos.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                PrefsHelper.setPhotoCropPos(MainActivity.this, progress);
+                tvCropPosLabel.setText("Photo Crop Position: " + progress + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                String uriStr = PrefsHelper.getPhotoUri(MainActivity.this);
+                if (!uriStr.isEmpty()) {
+                    cropAndSavePhoto(Uri.parse(uriStr), seekBar.getProgress());
+                    Toast.makeText(MainActivity.this, "Crop updated!", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
 
         SeekBar sbDim = findViewById(R.id.sb_dim);
         sbDim.setProgress(PrefsHelper.getDimAlpha(this));
@@ -193,6 +264,8 @@ public class MainActivity extends AppCompatActivity {
         Button btnReset = findViewById(R.id.btn_clear_prefs);
         btnReset.setOnClickListener(v -> {
             PrefsHelper.getPrefs(this).edit().clear().apply();
+            File f = new File(getFilesDir(), "bg_cropped.jpg");
+            if (f.exists()) f.delete();
             Toast.makeText(this, "Settings reset", Toast.LENGTH_SHORT).show();
             recreate();
         });
@@ -209,7 +282,71 @@ public class MainActivity extends AppCompatActivity {
             @Override public void afterTextChanged(Editable s) {}
         });
 
-        showTab(2);
+        showTab(1);
+    }
+
+    private void buildColorPalette(LinearLayout container, int[] colors, boolean isBg) {
+        container.removeAllViews();
+        int size = Math.round(34 * getResources().getDisplayMetrics().density);
+        int margin = Math.round(5 * getResources().getDisplayMetrics().density);
+        for (int color : colors) {
+            View swatch = new View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            lp.setMargins(margin, 0, margin, 0);
+            swatch.setLayoutParams(lp);
+
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.OVAL);
+            gd.setColor(color);
+            gd.setStroke(3, Color.parseColor("#CBD5E1"));
+            swatch.setBackground(gd);
+
+            swatch.setOnClickListener(v -> {
+                if (isBg) {
+                    PrefsHelper.setBgColor(this, color);
+                    PrefsHelper.setThemeMode(this, "CUSTOM");
+                    ((RadioButton) findViewById(R.id.rb_theme_custom)).setChecked(true);
+                    Toast.makeText(this, "Background color updated", Toast.LENGTH_SHORT).show();
+                } else {
+                    PrefsHelper.setTextColor(this, color);
+                    Toast.makeText(this, "Key text color updated", Toast.LENGTH_SHORT).show();
+                }
+            });
+            container.addView(swatch);
+        }
+    }
+
+    private void showPhotoCropControls(boolean visible) {
+        int vis = visible ? View.VISIBLE : View.GONE;
+        ivPhotoPreview.setVisibility(vis);
+        tvCropPosLabel.setVisibility(vis);
+        sbCropPos.setVisibility(vis);
+    }
+
+    private void cropAndSavePhoto(Uri uri, int verticalPercent) {
+        try (InputStream is = getContentResolver().openInputStream(uri)) {
+            Bitmap src = BitmapFactory.decodeStream(is);
+            if (src == null) return;
+
+            // Target keyboard aspect ratio ~ 16:7 (wide banner)
+            int srcW = src.getWidth();
+            int srcH = src.getHeight();
+            int targetH = Math.round(srcW * 0.45f);
+            if (targetH > srcH) targetH = srcH;
+
+            int maxTop = srcH - targetH;
+            int top = Math.round(maxTop * (verticalPercent / 100f));
+
+            Bitmap cropped = Bitmap.createBitmap(src, 0, top, srcW, targetH);
+            File outFile = new File(getFilesDir(), "bg_cropped.jpg");
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                cropped.compress(Bitmap.CompressFormat.JPEG, 88, fos);
+            }
+            ivPhotoPreview.setImageBitmap(cropped);
+            tvPhotoStatus.setText("Photo: Cropped & saved");
+        } catch (Exception e) {
+            tvPhotoStatus.setText("Crop failed: " + e.getMessage());
+        }
     }
 
     private void refreshFontPackStatus() {

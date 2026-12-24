@@ -4,6 +4,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
 import android.media.AudioManager;
@@ -26,6 +28,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.util.List;
 
 public class MultiLangIME extends InputMethodService {
@@ -45,7 +48,6 @@ public class MultiLangIME extends InputMethodService {
     private String currentFontStyle = "DEFAULT";
     private boolean isShiftOn = false;
 
-    // For continuous backspace on long-press
     private final Handler repeatHandler = new Handler(Looper.getMainLooper());
     private boolean isBackPressed = false;
     private final Runnable backRepeatRunnable = new Runnable() {
@@ -58,7 +60,6 @@ public class MultiLangIME extends InputMethodService {
         }
     };
 
-    // For quick Toast popup cancellation
     private Toast activeToast;
     private final Handler toastHandler = new Handler(Looper.getMainLooper());
 
@@ -72,7 +73,6 @@ public class MultiLangIME extends InputMethodService {
         {"SHIFT","z","x","c","v","b","n","m","BACK"}
     };
 
-    // Matras + Halant (્) moved to top row right below numbers for easy access
     private static final String[][] GU_ROWS = {
         {"૧","૨","૩","૪","૫","૬","૭","૮","૯","૦"},
         {"ા","િ","ી","ુ","ૂ","ે","ૈ","ો","ૌ","ં","્"},
@@ -83,7 +83,6 @@ public class MultiLangIME extends InputMethodService {
         {"હ","ળ","ક્ષ","જ્ઞ","ઃ","ં","BACK"}
     };
 
-    // Hindi matras + Halant (्) moved to top row right below numbers
     private static final String[][] HI_ROWS = {
         {"१","२","३","४","५","६","७","८","९","०"},
         {"ा","ि","ी","ु","ू","े","ै","ो","ौ","ं","्"},
@@ -129,8 +128,6 @@ public class MultiLangIME extends InputMethodService {
         rootView = view;
         currentMode = PrefsHelper.getDefaultLang(this);
         isShiftOn = PrefsHelper.isAutoShiftEnabled(this);
-
-        applyTheme(view);
 
         keysContainer = view.findViewById(R.id.keys_container);
         gridMenu = view.findViewById(R.id.grid_menu);
@@ -234,28 +231,23 @@ public class MultiLangIME extends InputMethodService {
             }
         });
 
+        applyTheme(view);
         renderKeys();
         return view;
     }
 
     private void deleteOneChar() {
         InputConnection ic = getCurrentInputConnection();
-        if (ic != null) {
-            ic.deleteSurroundingText(1, 0);
-        }
+        if (ic != null) ic.deleteSurroundingText(1, 0);
     }
 
     private void showShortToast(String text) {
-        if (activeToast != null) {
-            activeToast.cancel();
-        }
+        if (activeToast != null) activeToast.cancel();
         toastHandler.removeCallbacksAndMessages(null);
         activeToast = Toast.makeText(this, text, Toast.LENGTH_SHORT);
         activeToast.show();
         toastHandler.postDelayed(() -> {
-            if (activeToast != null) {
-                activeToast.cancel();
-            }
+            if (activeToast != null) activeToast.cancel();
         }, 350);
     }
 
@@ -281,10 +273,11 @@ public class MultiLangIME extends InputMethodService {
             {"GOTHIC", "Gothic"},
             {"CIRCLED", "Circled"}
         };
+        int txtColor = PrefsHelper.getTextColor(this);
         for (String[] s : styles) {
             Button b = new Button(this);
             b.setText(s[1]);
-            b.setTextColor(currentFontStyle.equals(s[0]) ? Color.parseColor("#69F0AE") : Color.WHITE);
+            b.setTextColor(currentFontStyle.equals(s[0]) ? Color.parseColor("#69F0AE") : txtColor);
             b.setTextSize(11f);
             b.setAllCaps(false);
             b.setBackgroundResource(currentFontStyle.equals(s[0]) ? R.drawable.key_bg_special : R.drawable.key_bg);
@@ -319,17 +312,18 @@ public class MultiLangIME extends InputMethodService {
         if (clips.isEmpty()) {
             TextView tv = new TextView(this);
             tv.setText("No saved clips yet");
-            tv.setTextColor(Color.WHITE);
+            tv.setTextColor(PrefsHelper.getTextColor(this));
             tv.setPadding(8, 6, 8, 6);
             clipChipsContainer.addView(tv);
             return;
         }
+        int txtColor = PrefsHelper.getTextColor(this);
         for (ClipboardStore.ClipItem clip : clips) {
             Button chip = new Button(this);
             String preview = clip.text.replace("\n", " ");
             if (preview.length() > 24) preview = preview.substring(0, 24) + "…";
             chip.setText((clip.pinned ? "📌 " : "") + preview);
-            chip.setTextColor(Color.WHITE);
+            chip.setTextColor(txtColor);
             chip.setTextSize(11f);
             chip.setAllCaps(false);
             chip.setBackgroundResource(clip.pinned ? R.drawable.key_bg_special : R.drawable.key_bg);
@@ -374,21 +368,44 @@ public class MultiLangIME extends InputMethodService {
         overlay.setBackgroundColor(Color.argb(alpha, 0, 0, 0));
 
         String mode = PrefsHelper.getThemeMode(this);
-        String uriStr = PrefsHelper.getPhotoUri(this);
-        if ("PHOTO".equals(mode) && uriStr != null && !uriStr.isEmpty()) {
+        File croppedFile = new File(getFilesDir(), "bg_cropped.jpg");
+
+        if ("PHOTO".equals(mode) && croppedFile.exists()) {
+            bgImg.setVisibility(View.VISIBLE);
+            Bitmap bmp = BitmapFactory.decodeFile(croppedFile.getAbsolutePath());
+            bgImg.setImageBitmap(bmp);
+            kbRoot.setBackgroundColor(Color.BLACK);
+        } else if ("PHOTO".equals(mode) && !PrefsHelper.getPhotoUri(this).isEmpty()) {
             bgImg.setVisibility(View.VISIBLE);
             try {
-                bgImg.setImageURI(Uri.parse(uriStr));
+                bgImg.setImageURI(Uri.parse(PrefsHelper.getPhotoUri(this)));
             } catch (Exception e) {
                 bgImg.setVisibility(View.GONE);
                 kbRoot.setBackgroundResource(R.drawable.keyboard_default_bg);
             }
+        } else if ("CUSTOM".equals(mode)) {
+            bgImg.setVisibility(View.GONE);
+            kbRoot.setBackgroundColor(PrefsHelper.getBgColor(this));
+            overlay.setBackgroundColor(Color.TRANSPARENT);
         } else if ("DARK".equals(mode)) {
             bgImg.setVisibility(View.GONE);
             kbRoot.setBackgroundColor(Color.parseColor("#111827"));
         } else {
             bgImg.setVisibility(View.GONE);
             kbRoot.setBackgroundResource(R.drawable.keyboard_default_bg);
+        }
+
+        // Apply custom key text color to toolbar and bottom action bar
+        int txtColor = PrefsHelper.getTextColor(this);
+        int[] toolbarIds = {R.id.btn_menu, R.id.btn_emoji, R.id.btn_clipboard, R.id.btn_font_style, R.id.btn_lang_cycle, R.id.btn_settings_open, R.id.btn_mic};
+        for (int id : toolbarIds) {
+            TextView tv = root.findViewById(id);
+            if (tv != null) tv.setTextColor(txtColor);
+        }
+        int[] bottomBtnIds = {R.id.btn_symbols, R.id.btn_comma, R.id.btn_space, R.id.btn_dot, R.id.btn_enter};
+        for (int id : bottomBtnIds) {
+            Button b = root.findViewById(id);
+            if (b != null) b.setTextColor(txtColor);
         }
     }
 
@@ -414,9 +431,7 @@ public class MultiLangIME extends InputMethodService {
             showShortToast(text);
         }
         InputConnection ic = getCurrentInputConnection();
-        if (ic != null) {
-            ic.commitText(text, 1);
-        }
+        if (ic != null) ic.commitText(text, 1);
     }
 
     private void renderKeys() {
@@ -426,6 +441,7 @@ public class MultiLangIME extends InputMethodService {
         keysContainer.removeAllViews();
 
         int baseHeightDp = PrefsHelper.getKeyHeightDp(this);
+        int txtColor = PrefsHelper.getTextColor(this);
 
         if ("EMOJI".equals(currentMode)) {
             List<String> emojis = EmojiPackManager.getActiveEmojis(this);
@@ -458,7 +474,6 @@ public class MultiLangIME extends InputMethodService {
         }
 
         String[][] rows = EN_ROWS;
-        // EN/SYM have fewer rows (4), so give them taller keys for comfortable typing
         int effectiveHeightDp = baseHeightDp + 12;
         if ("GU".equals(currentMode)) {
             rows = GU_ROWS;
@@ -495,7 +510,7 @@ public class MultiLangIME extends InputMethodService {
                 btn.setMinHeight(0);
                 btn.setMinimumHeight(0);
                 btn.setAllCaps(false);
-                btn.setTextColor(Color.WHITE);
+                btn.setTextColor(txtColor);
 
                 if ("SHIFT".equals(key)) {
                     btn.setBackgroundResource(R.drawable.key_bg_special);

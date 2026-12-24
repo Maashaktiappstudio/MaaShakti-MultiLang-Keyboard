@@ -2,6 +2,7 @@ package com.maashakti.multilangkeyboard;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 
 public class PrefsHelper {
     public static final String PREFS_NAME = "maashakti_kb_prefs";
@@ -43,11 +44,37 @@ public class PrefsHelper {
     }
 
     public static int getDimAlpha(Context ctx) {
-        return getPrefs(ctx).getInt("dim_alpha", 64);
+        return getPrefs(ctx).getInt("dim_alpha", 110);
     }
 
     public static void setDimAlpha(Context ctx, int alpha) {
         getPrefs(ctx).edit().putInt("dim_alpha", alpha).apply();
+    }
+
+    // Custom Background & Text Color
+    public static int getBgColor(Context ctx) {
+        return getPrefs(ctx).getInt("bg_color", Color.parseColor("#111827"));
+    }
+
+    public static void setBgColor(Context ctx, int color) {
+        getPrefs(ctx).edit().putInt("bg_color", color).apply();
+    }
+
+    public static int getTextColor(Context ctx) {
+        return getPrefs(ctx).getInt("text_color", Color.WHITE);
+    }
+
+    public static void setTextColor(Context ctx, int color) {
+        getPrefs(ctx).edit().putInt("text_color", color).apply();
+    }
+
+    // Photo crop vertical position (0 = Top, 50 = Center, 100 = Bottom)
+    public static int getPhotoCropPos(Context ctx) {
+        return getPrefs(ctx).getInt("photo_crop_pos", 50);
+    }
+
+    public static void setPhotoCropPos(Context ctx, int pos) {
+        getPrefs(ctx).edit().putInt("photo_crop_pos", pos).apply();
     }
 
     public static boolean isSoundEnabled(Context ctx) {
@@ -67,7 +94,7 @@ public class PrefsHelper {
     }
 
     public static boolean isPopupEnabled(Context ctx) {
-        return getPrefs(ctx).getBoolean("popup_enabled", true);
+        return getPrefs(ctx).getBoolean("popup_enabled", false);
     }
 
     public static void setPopupEnabled(Context ctx, boolean enabled) {
