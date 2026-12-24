@@ -5,7 +5,6 @@
     android:layout_height="wrap_content"
     android:background="@drawable/keyboard_default_bg">
 
-    <!-- Dark overlay for readability over custom photo backgrounds -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -16,7 +15,6 @@
         android:paddingTop="4dp"
         android:paddingBottom="6dp">
 
-        <!-- Top Desh-style Toolbar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="36dp"
@@ -98,14 +96,12 @@
                 android:textSize="15sp" />
         </LinearLayout>
 
-        <!-- Dynamic Keys Container (Number row + Letter rows) -->
         <LinearLayout
             android:id="@+id/keys_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
 
-        <!-- Bottom Action Row (?123, comma, અ, Spacebar, dot, Enter) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="46dp"
