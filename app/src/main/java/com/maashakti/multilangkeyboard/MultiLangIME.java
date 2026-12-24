@@ -76,21 +76,23 @@ public class MultiLangIME extends InputMethodService {
     private static final String[][] GU_ROWS = {
         {"૧","૨","૩","૪","૫","૬","૭","૮","૯","૦"},
         {"ા","િ","ી","ુ","ૂ","ે","ૈ","ો","ૌ","ં","્"},
-        {"અ","આ","ઇ","ઈ","ઉ","ઊ","એ","ઐ","ઓ","ઔ"},
+        {"અ","આ","ઇ","ઈ","ઉ","ઊ","ઋ","એ","ઐ","ઓ","ઔ"},
+        {"ઍ","ઑ","ૃ","ૅ","ૉ","ઁ","ઃ","ૐ","ત્ર","શ્ર"},
         {"ક","ખ","ગ","ઘ","ચ","છ","જ","ઝ","ટ","ઠ"},
         {"ડ","ઢ","ણ","ત","થ","દ","ધ","ન","પ","ફ"},
         {"બ","ભ","મ","ય","ર","લ","વ","શ","ષ","સ"},
-        {"હ","ળ","ક્ષ","જ્ઞ","ઃ","ં","BACK"}
+        {"હ","ળ","ક્ષ","જ્ઞ","ઙ","ઞ","ઽ","઼","BACK"}
     };
 
     private static final String[][] HI_ROWS = {
         {"१","२","३","४","५","६","७","८","९","०"},
         {"ा","ि","ी","ु","ू","े","ै","ो","ौ","ं","्"},
-        {"अ","आ","इ","ई","उ","ऊ","ए","ऐ","ओ","औ"},
+        {"अ","आ","इ","ई","उ","ऊ","ऋ","ए","ऐ","ओ","औ"},
+        {"ॲ","ऑ","ृ","ॅ","ॉ","ँ","ः","ॐ","श्र","ड़"},
         {"क","ख","ग","घ","च","छ","ज","झ","ट","ठ"},
         {"ड","ढ","ण","त","थ","द","ध","न","प","फ"},
         {"ब","भ","म","य","र","ल","व","श","ष","स"},
-        {"ह","क्ष","त्र","ज्ञ","ः","ँ","BACK"}
+        {"ह","ळ","क्ष","त्र","ज्ञ","ङ","ञ","ऽ","़","BACK"}
     };
 
     private static final String[][] SYM_ROWS = {
@@ -245,8 +247,17 @@ public class MultiLangIME extends InputMethodService {
     }
 
     private void deleteOneChar() {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.deleteSurroundingText(1, 0);
+        try {
+            if (stickerPanel != null && stickerPanel.getVisibility() == View.VISIBLE && etStickerText != null) {
+                int start = etStickerText.getSelectionStart();
+                if (start > 0) {
+                    etStickerText.getText().delete(start - 1, start);
+                }
+                return;
+            }
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.deleteSurroundingText(1, 0);
+        } catch (Throwable ignored) {}
     }
 
     private void showShortToast(String text) {
@@ -457,6 +468,12 @@ public class MultiLangIME extends InputMethodService {
             }
         } catch (Throwable ignored) {}
         try {
+            if (stickerPanel != null && stickerPanel.getVisibility() == View.VISIBLE && etStickerText != null) {
+                int start = Math.max(etStickerText.getSelectionStart(), 0);
+                int end = Math.max(etStickerText.getSelectionEnd(), 0);
+                etStickerText.getText().replace(Math.min(start, end), Math.max(start, end), text, 0, text.length());
+                return;
+            }
             InputConnection ic = getCurrentInputConnection();
             if (ic != null && text != null) {
                 ic.commitText(text, 1);
