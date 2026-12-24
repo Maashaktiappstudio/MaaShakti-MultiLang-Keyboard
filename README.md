@@ -1,8 +1,6 @@
-# MaaShakti MultiLang Keyboard v3
+# MaaShakti Keyboard v8 (Font Pack Download + Extra Unicode Styles)
 
-Updated GitHub Actions workflow (`checkout@v5`, `setup-java@v5`, `setup-gradle@v5`) and verified Android `InputMethodService` files.
-
-## Build APK on GitHub Actions
-1. Unzip and push all files to `main` branch (remove any old duplicate root `build.gradle`).
-2. Open **Actions** and run **Build Android Keyboard APK**.
-3. Download APK from **Artifacts -> MaaShakti-MultiLang-Keyboard-v3-debug**.
+Includes all v7 features plus:
+- `FontPackManager.java`: Downloads `.ttf` fonts (`NotoSansGujarati-Bold.ttf`, `Pacifico-Regular.ttf`) into `files/fonts/` for `Text Sticker` PNG generation
+- Extended Unicode font styles in `FontStyler.java`: Default, Written, BOLD, italic, Outline, CAPITAL, Mono, Gothic, Circled
+- Sticker font selector / reset in `MainActivity` -> `Themes` tab
