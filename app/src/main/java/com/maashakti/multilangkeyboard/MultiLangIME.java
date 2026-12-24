@@ -179,6 +179,9 @@ public class MultiLangIME extends InputMethodService {
         view.findViewById(R.id.g_text_sticker).setOnClickListener(v -> {
             gridMenu.setVisibility(View.GONE);
             stickerPanel.setVisibility(View.VISIBLE);
+            if (etStickerText != null) {
+                etStickerText.requestFocus();
+            }
         });
         view.findViewById(R.id.g_emoji).setOnClickListener(v -> {
             gridMenu.setVisibility(View.GONE);
@@ -196,9 +199,14 @@ public class MultiLangIME extends InputMethodService {
         view.findViewById(R.id.g_hi_qwerty).setOnClickListener(v -> { gridMenu.setVisibility(View.GONE); currentMode = "HI"; renderKeys(); });
 
         view.findViewById(R.id.btn_send_sticker).setOnClickListener(v -> {
-            String t = etStickerText.getText().toString().trim();
-            if (t.isEmpty()) t = "MaaShakti";
+            EditText targetEdit = (etStickerText != null) ? etStickerText : (EditText) rootView.findViewById(R.id.et_sticker_text);
+            String t = (targetEdit != null) ? targetEdit.getText().toString().trim() : "";
+            if (t.isEmpty()) {
+                Toast.makeText(this, "સ્ટીકર ટેક્સ્ટ લખો", Toast.LENGTH_SHORT).show();
+                return;
+            }
             StickerHelper.commitStickerToActiveApp(this, getCurrentInputConnection(), getCurrentInputEditorInfo(), t);
+            if (targetEdit != null) targetEdit.setText("");
             stickerPanel.setVisibility(View.GONE);
         });
         view.findViewById(R.id.btn_close_sticker).setOnClickListener(v -> stickerPanel.setVisibility(View.GONE));
@@ -395,7 +403,6 @@ public class MultiLangIME extends InputMethodService {
             kbRoot.setBackgroundResource(R.drawable.keyboard_default_bg);
         }
 
-        // Apply custom key text color to toolbar and bottom action bar
         int txtColor = PrefsHelper.getTextColor(this);
         int[] toolbarIds = {R.id.btn_menu, R.id.btn_emoji, R.id.btn_clipboard, R.id.btn_font_style, R.id.btn_lang_cycle, R.id.btn_settings_open, R.id.btn_mic};
         for (int id : toolbarIds) {
